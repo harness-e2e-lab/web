@@ -21,6 +21,7 @@ const PAGE = `<!doctype html>
   <p id="save-error" role="alert" hidden></p>
   <p id="save-status" role="status" aria-live="polite" class="sr-only"></p>
   <h2>Saved items</h2>
+  <p id="saved-count" data-testid="eac-2-saved-count" hidden></p>
   <p id="list-state">Loading…</p>
   <button type="button" id="retry" hidden>Retry</button>
   <ol id="saved-list" data-testid="saved-list" hidden></ol>
@@ -34,6 +35,7 @@ const PAGE = `<!doctype html>
 
     const list = document.getElementById("saved-list");
     const state = document.getElementById("list-state");
+    const count = document.getElementById("saved-count");
     const retry = document.getElementById("retry");
     const titleInput = document.getElementById("title");
     const saveButton = document.getElementById("save-button");
@@ -54,7 +56,15 @@ const PAGE = `<!doctype html>
       state.hidden = true;
     }
 
+    let total = 0;
+
+    function renderCount() {
+      count.textContent = total === 1 ? "1 saved item" : total + " saved items";
+      count.hidden = false;
+    }
+
     async function load() {
+      count.hidden = true;
       state.hidden = false;
       state.textContent = "Loading…";
       retry.hidden = true;
@@ -63,10 +73,14 @@ const PAGE = `<!doctype html>
       try {
         const res = await fetch("/api/items");
         if (!res.ok) throw new Error("bad status");
-        const { items } = await res.json();
+        const data = await res.json();
+        const items = data.items;
         if (items.length === 0) state.textContent = "No saved items yet";
         else items.forEach(addItem);
+        total = data.total;
+        renderCount();
       } catch {
+        count.hidden = true;
         state.textContent = "Could not load saved items";
         retry.hidden = false;
       }
@@ -89,6 +103,10 @@ const PAGE = `<!doctype html>
         try { data = await res.json(); } catch {}
         if (!res.ok) throw new Error(data.error || "Could not save item");
         addItem(data);
+        if (!count.hidden) {
+          total += 1;
+          renderCount();
+        }
         titleInput.value = "";
         document.getElementById("save-status").textContent = "Saved " + data.title + " as " + data.slug;
       } catch (err) {

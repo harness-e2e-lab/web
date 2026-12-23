@@ -24,7 +24,7 @@ before(async () => {
     if (url.pathname === "/slug") {
       return send(res, 200, { slug: `slug:${url.searchParams.get("text")}` });
     }
-    if (url.pathname === "/items" && req.method === "GET") return send(res, 200, { items });
+    if (url.pathname === "/items" && req.method === "GET") return send(res, 200, { items, total: items.length });
     if (url.pathname === "/items" && req.method === "POST") {
       let raw = "";
       for await (const chunk of req) raw += chunk;
@@ -100,6 +100,21 @@ test("proxies the item list", async () => {
   assert.equal(res.status, 200);
   const { items } = await res.json();
   assert.deepEqual(items.map((i) => i.slug), ["hello-world", "hello-world-2"]);
+});
+
+test("GET /api/items passes total through", async () => {
+  const { items, total } = await (await fetch(`${base}/api/items`)).json();
+  assert.equal(total, items.length);
+  assert.ok(total > 0);
+});
+
+test("GET / serves the saved-count element with singular and plural wording", async () => {
+  const html = await (await fetch(`${base}/`)).text();
+  assert.match(html, /<p id="saved-count" data-testid="eac-2-saved-count" hidden><\/p>/);
+  assert.ok(html.indexOf("<h2>Saved items</h2>") < html.indexOf('id="saved-count"'));
+  assert.ok(html.indexOf('id="saved-count"') < html.indexOf('id="list-state"'));
+  assert.ok(html.includes('"1 saved item"'));
+  assert.ok(html.includes('" saved items"'));
 });
 
 test("proxies an item by slug and forwards 404", async () => {
